@@ -1,0 +1,245 @@
+/* Shared Auth Wrapper */
+.auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    font-family: 'Inter', sans-serif;
+    background-color: #ffffff;
+    color: var(--accent-primary);
+}
+
+/* --------------------------------------
+   BUYER LOGIN SPECIFIC STYLES
+--------------------------------------- */
+.buyer-auth-container {
+    display: flex;
+    width: 100%;
+    background: radial-gradient(circle at top right, rgba(232, 168, 45, 0.05), transparent),
+        radial-gradient(circle at bottom left, rgba(27, 54, 93, 0.05), transparent);
+    overflow: hidden;
+    position: relative;
+}
+
+.buyer-auth-container::before {
+    content: '';
+    position: absolute;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(27, 54, 93, 0.03) 0%, transparent 70%);
+    top: -10%;
+    right: -10%;
+    animation: pulse-glow 15s ease-in-out infinite;
+    z-index: 0;
+}
+
+.buyer-form-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4rem;
+    max-width: 600px;
+    z-index: 10;
+    animation: slide-up 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.buyer-logo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 3rem;
+    text-decoration: none;
+}
+
+.buyer-logo img {
+    max-height: 120px;
+    width: auto;
+}
+
+.buyer-title {
+    font-size: 2rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    color: var(--accent-primary);
+}
+
+.buyer-subtitle {
+    color: #64748b;
+    margin-bottom: 2.5rem;
+    font-size: 0.95rem;
+}
+
+.buyer-info-section {
+    flex: 1;
+    background: #f8fafc;
+    border-left: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem;
+}
+
+.buyer-glass-card {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: 3rem;
+    border-radius: 24px;
+    max-width: 500px;
+    text-align: center;
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.05);
+    animation: float-buyer-card 6s ease-in-out infinite;
+}
+
+.buyer-card-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    color: var(--accent-primary);
+}
+
+/* --------------------------------------
+   RETAILER LOGIN SPECIFIC STYLES
+--------------------------------------- */
+.retailer-auth-container {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    position: relative;
+}
+
+.retailer-auth-container::before {
+    content: '';
+    position: absolute;
+    width: 800px;
+    height: 800px;
+    background: radial-gradient(circle, rgba(232, 168, 45, 0.04) 0%, transparent 70%);
+    bottom: -20%;
+    left: -10%;
+    animation: pulse-glow 20s ease-in-out infinite;
+    z-index: 0;
+}
+
+.retailer-auth-box {
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    padding: 4rem;
+    border-radius: 28px;
+    width: 100%;
+    max-width: 480px;
+    z-index: 10;
+    box-shadow:
+        0 25px 50px -12px rgba(0, 0, 0, 0.08),
+        0 0 0 1px rgba(255, 255, 255, 0.4);
+    animation: slide-up 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.retailer-logo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2.5rem;
+}
+
+.retailer-logo img {
+    max-height: 120px;
+    width: auto;
+}
+
+.retailer-title {
+    font-size: 1.75rem;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 0.5rem;
+    color: var(--accent-primary);
+}
+
+.retailer-subtitle {
+    text-align: center;
+    color: #64748b;
+    margin-bottom: 2.5rem;
+    font-size: 0.95rem;
+}
+
+/* Shared Forms */
+.auth-input-group {
+    margin-bottom: 1.5rem;
+}
+
+.auth-label {
+    display: block;
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.auth-input {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    padding: 0.875rem 1rem;
+    border-radius: 10px;
+    color: var(--accent-primary);
+    font-size: 1rem;
+    transition: all 0.2s;
+    box-sizing: border-box;
+}
+
+.auth-input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.05);
+}
+
+.auth-submit-btn {
+    width: 100%;
+    padding: 1rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    background: var(--accent-primary);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-top: 1rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.auth-submit-btn:hover {
+    background: #152c4d;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.15);
+}
+
+.auth-footer {
+    margin-top: 2rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: #64748b;
+}
+
+.auth-link {
+    font-weight: 700;
+    text-decoration: none;
+    margin-left: 0.4rem;
+    color: var(--accent-primary);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+@media (max-width: 900px) {
+    .buyer-info-section {
+        display: none;
+    }
+
+    .buyer-form-section {
+        max-width: 100%;
+        padding: 2rem;
+    }
+}
