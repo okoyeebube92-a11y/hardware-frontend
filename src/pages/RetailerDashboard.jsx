@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Package, Activity, Plus, Zap, ArrowLeft, Store, TrendingUp, Box, LogOut } from 'lucide-react';
+import { Package, Activity, Plus, Zap, ArrowLeft, Store, TrendingUp, Box, LogOut, Send } from 'lucide-react';
 
 export default function RetailerDashboard() {
     const { user, logout } = useAuth();
@@ -20,6 +20,7 @@ export default function RetailerDashboard() {
 
     const [products, setProducts] = useState([]);
     const [activity, setActivity] = useState([]);
+    const [topBuyers, setTopBuyers] = useState([]);
     const [loading, setLoading] = useState(false);
     const [formMsg, setFormMsg] = useState(null); // { type: 'success'|'error', text }
 
@@ -29,19 +30,48 @@ export default function RetailerDashboard() {
     const [price, setPrice] = useState('');
     const [stock, setStock] = useState('');
 
+    // News Form State
+    const [newsTitle, setNewsTitle] = useState('');
+    const [newsContent, setNewsContent] = useState('');
+
     const loadData = async () => {
         setLoading(true);
         try {
-            const [prodRes, actRes] = await Promise.all([
+            const [prodRes, actRes, topRes] = await Promise.all([
                 api.get(`/retailer/products?retailer_id=${user.id}`),
-                api.get(`/retailer/activity?retailer_id=${user.id}`)
+                api.get(`/retailer/activity?retailer_id=${user.id}`),
+                api.get(`/retailer/top-buyers?retailer_id=${user.id}`),
             ]);
             setProducts(prodRes.data);
             setActivity(actRes.data);
+            setTopBuyers(topRes.data);
         } catch (err) {
             console.error(err);
         }
         setLoading(false);
+    };
+
+    const handleAdjustStock = async (retailerProductId, newStock) => {
+        if (newStock < 0) return;
+        try {
+            await api.patch(`/retailer/products/${retailerProductId}`, {
+                stock: newStock,
+            });
+            loadData();
+        } catch (err) {
+            console.error('Failed to update stock', err);
+        }
+    };
+
+    const handleDeleteProduct = async (retailerProductId) => {
+        const confirmDelete = window.confirm('Remove this listing from your catalog?');
+        if (!confirmDelete) return;
+        try {
+            await api.delete(`/retailer/products/${retailerProductId}`);
+            loadData();
+        } catch (err) {
+            console.error('Failed to delete listing', err);
+        }
     };
 
     useEffect(() => {
@@ -68,6 +98,24 @@ export default function RetailerDashboard() {
         } catch (err) {
             console.error(err);
             setFormMsg({ type: 'error', text: 'Failed to save product. Please try again.' });
+        }
+    };
+
+    const handleSendNews = async (e) => {
+        e.preventDefault();
+        setFormMsg(null);
+        try {
+            await api.post('/news', {
+                retailer_id: user.id,
+                title: newsTitle,
+                content: newsContent
+            });
+            setFormMsg({ type: 'success', text: 'News sent to all buyers successfully!' });
+            setNewsTitle('');
+            setNewsContent('');
+        } catch (err) {
+            console.error(err);
+            setFormMsg({ type: 'error', text: 'Failed to send news. Please try again.' });
         }
     };
 
@@ -100,6 +148,13 @@ export default function RetailerDashboard() {
                             <span className="rd-nav-badge">{activity.length}</span>
                         )}
                     </button>
+                    <button
+                        onClick={() => setActiveTab('news')}
+                        className={`rd-nav-btn ${activeTab === 'news' ? 'active' : ''}`}
+                    >
+                        <Send size={19} />
+                        Send News
+                    </button>
                 </nav>
 
                 <div className="rd-sidebar-bottom">
@@ -122,7 +177,7 @@ export default function RetailerDashboard() {
                 <header className="rd-header">
                     <div>
                         <h1 className="rd-page-title">
-                            {activeTab === 'inventory' ? 'Product Catalog' : 'Customer Activity'}
+                            {activeTab === 'inventory' ? 'Product Catalog' : activeTab === 'activity' ? 'Customer Activity' : 'Send News to Buyers'}
                         </h1>
                         <p className="rd-page-sub">{user.name} · Supplier Portal</p>
                     </div>
@@ -238,6 +293,7 @@ export default function RetailerDashboard() {
                                                     <th>Description</th>
                                                     <th>Price</th>
                                                     <th>Stock</th>
+                                                    <th>Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -251,6 +307,30 @@ export default function RetailerDashboard() {
                                                                 {p.stock} units
                                                             </span>
                                                         </td>
+                                                        <td>
+                                                            <div className="rd-stock-actions">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleAdjustStock(p.retailer_product_id, parseInt(p.stock, 10) - 1)}
+                                                                    disabled={parseInt(p.stock, 10) <= 0}
+                                                                >
+                                                                    -1
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleAdjustStock(p.retailer_product_id, parseInt(p.stock, 10) + 1)}
+                                                                >
+                                                                    +1
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="rd-delete-btn"
+                                                                    onClick={() => handleDeleteProduct(p.retailer_product_id)}
+                                                                >
+                                                                    Delete
+                                                                </button>
+                                                            </div>
+                                                        </td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -262,41 +342,137 @@ export default function RetailerDashboard() {
                     )}
 
                     {/* ── ACTIVITY TAB ── */}
-                    {activeTab === 'activity' && (
-                        <div className="rd-card">
-                            <h2 className="rd-card-title">
-                                <Activity size={18} /> Recent Buyer Purchases
-                            </h2>
-                            {loading ? (
-                                <div className="rd-loader">Loading activity...</div>
-                            ) : activity.length === 0 ? (
-                                <div className="rd-empty">
-                                    <Activity size={48} />
-                                    <p>No purchases recorded yet.</p>
-                                    <span>Sales will appear here once buyers complete orders.</span>
-                                </div>
-                            ) : (
-                                <div className="rd-activity-list">
-                                    {activity.map(act => (
-                                        <div key={act.id} className="rd-activity-row">
-                                            <div className="act-icon-wrap">
-                                                <Package size={18} />
+                            {activeTab === 'activity' && (
+                                <div className="rd-activity-grid">
+                                    <div className="rd-card">
+                                        <h2 className="rd-card-title">
+                                            <Activity size={18} /> Recent Buyer Purchases
+                                        </h2>
+                                        {loading ? (
+                                            <div className="rd-loader">Loading activity...</div>
+                                        ) : activity.length === 0 ? (
+                                            <div className="rd-empty">
+                                                <Activity size={48} />
+                                                <p>No purchases recorded yet.</p>
+                                                <span>Sales will appear here once buyers complete orders.</span>
                                             </div>
-                                            <div className="act-details">
-                                                <h4>{act.product_name}</h4>
-                                                <p>
-                                                    <span className="act-buyer">{act.buyer_name}</span>
-                                                    <span className="act-email"> · {act.buyer_email}</span>
-                                                </p>
-                                                <p className="act-date">{new Date(act.created_at).toLocaleString()}</p>
+                                        ) : (
+                                            <div className="rd-activity-list">
+                                                {activity.map(act => (
+                                                    <div key={act.id} className="rd-activity-row">
+                                                        <div className="act-icon-wrap">
+                                                            <Package size={18} />
+                                                        </div>
+                                                        <div className="act-details">
+                                                            <h4>{act.product_name}</h4>
+                                                            <p className="act-primary">
+                                                                <span className="act-buyer">{act.buyer_name}</span>
+                                                            </p>
+                                                            {act.buyer_phone && (
+                                                                <p className="act-secondary">
+                                                                    <span className="act-phone">{act.buyer_phone}</span>
+                                                                    {act.buyer_email && (
+                                                                        <span className="act-email"> · {act.buyer_email}</span>
+                                                                    )}
+                                                                </p>
+                                                            )}
+                                                            {!act.buyer_phone && act.buyer_email && (
+                                                                <p className="act-secondary">
+                                                                    <span className="act-email">{act.buyer_email}</span>
+                                                                </p>
+                                                            )}
+                                                            <p className="act-date">
+                                                                {new Date(act.created_at).toLocaleString()}
+                                                            </p>
+                                                        </div>
+                                                        <div className="act-amount">
+                                                            +${parseFloat(act.price_paid).toLocaleString()}
+                                                        </div>
+                                                    </div>
+                                                ))}
                                             </div>
-                                            <div className="act-amount">
-                                                +${parseFloat(act.price_paid).toLocaleString()}
+                                        )}
+                                    </div>
+
+                                    <div className="rd-card rd-top-buyers-card">
+                                        <h2 className="rd-card-title">
+                                            <TrendingUp size={18} /> Top Buyers
+                                        </h2>
+                                        {loading ? (
+                                            <div className="rd-loader">Loading buyers...</div>
+                                        ) : topBuyers.length === 0 ? (
+                                            <div className="rd-empty">
+                                                <Store size={32} />
+                                                <p>No buyer history yet.</p>
+                                                <span>Your most valuable customers will appear here.</span>
                                             </div>
-                                        </div>
-                                    ))}
+                                        ) : (
+                                            <div className="rd-top-buyers-list">
+                                                {topBuyers.map((buyer, idx) => (
+                                                    <div key={buyer.buyer_id} className="rd-top-buyer-row">
+                                                        <div className="rd-top-buyer-rank">#{idx + 1}</div>
+                                                        <div className="rd-top-buyer-details">
+                                                            <span className="rd-top-buyer-name">{buyer.buyer_name}</span>
+                                                            <span className="rd-top-buyer-meta">
+                                                                {buyer.buyer_phone && `${buyer.buyer_phone} · `}
+                                                                {buyer.orders_count} orders
+                                                            </span>
+                                                        </div>
+                                                        <div className="rd-top-buyer-spend">
+                                                            ${parseFloat(buyer.total_spend || 0).toLocaleString()}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             )}
+
+                    {/* ── NEWS TAB ── */}
+                    {activeTab === 'news' && (
+                        <div className="rd-news-grid">
+                            <div className="rd-card rd-news-form-card">
+                                <h2 className="rd-card-title">
+                                    <Send size={18} /> Send News to Buyers
+                                </h2>
+                                <p className="rd-news-desc">
+                                    Send important updates, promotions, or announcements to all buyers. They will receive a notification on their dashboard.
+                                </p>
+
+                                {formMsg && (
+                                    <div className={`rd-alert ${formMsg.type}`}>
+                                        {formMsg.text}
+                                    </div>
+                                )}
+
+                                <form onSubmit={handleSendNews} className="rd-form">
+                                    <div className="rd-field">
+                                        <label>News Title</label>
+                                        <input
+                                            required
+                                            type="text"
+                                            value={newsTitle}
+                                            onChange={e => setNewsTitle(e.target.value)}
+                                            placeholder="e.g., Special Discount Offer!"
+                                        />
+                                    </div>
+                                    <div className="rd-field">
+                                        <label>News Content</label>
+                                        <textarea
+                                            required
+                                            rows="6"
+                                            value={newsContent}
+                                            onChange={e => setNewsContent(e.target.value)}
+                                            placeholder="Write your news or announcement here..."
+                                            className="rd-textarea"
+                                        />
+                                    </div>
+                                    <button type="submit" className="rd-submit-btn rd-send-news-btn">
+                                        <Send size={16} /> Send to All Buyers
+                                    </button>
+                                </form>
+                            </div>
                         </div>
                     )}
                 </div>
@@ -585,7 +761,43 @@ export default function RetailerDashboard() {
                 }
                 .rd-badge.low { background: #fff1f2; color: #e11d48; }
 
+                .rd-stock-actions {
+                    display: flex;
+                    gap: 0.4rem;
+                    align-items: center;
+                }
+                .rd-stock-actions button {
+                    border-radius: 6px;
+                    border: 1px solid #e2e8f0;
+                    padding: 4px 8px;
+                    font-size: 0.75rem;
+                    background: #f8fafc;
+                    cursor: pointer;
+                    color: #475569;
+                }
+                .rd-stock-actions button:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                }
+                .rd-stock-actions button:hover:not(:disabled) {
+                    background: #e5e7eb;
+                }
+                .rd-delete-btn {
+                    color: #b91c1c;
+                    border-color: #fecaca;
+                    background: #fef2f2;
+                }
+                .rd-delete-btn:hover:not(:disabled) {
+                    background: #fee2e2;
+                }
+
                 /* Activity List */
+                .rd-activity-grid {
+                    display: grid;
+                    grid-template-columns: 1.6fr 1fr;
+                    gap: 1.5rem;
+                }
+
                 .rd-activity-list { display: flex; flex-direction: column; gap: 0.85rem; }
                 .rd-activity-row {
                     display: flex;
@@ -611,7 +823,35 @@ export default function RetailerDashboard() {
                 .act-amount { font-size: 1.15rem; font-weight: 700; color: var(--success-color); }
                 .act-details h4 { font-size: 0.95rem; font-weight: 600; color: var(--accent-primary); margin-bottom: 0.2rem; }
                 .act-details p { font-size: 0.82rem; color: var(--text-muted); }
-                
+                .act-phone { color: #94a3b8; }
+
+                .rd-top-buyers-card { align-self: flex-start; }
+                .rd-top-buyers-list { display: flex; flex-direction: column; gap: 0.75rem; }
+                .rd-top-buyer-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.75rem;
+                    padding: 0.75rem 0.5rem;
+                    border-bottom: 1px solid #f1f5f9;
+                }
+                .rd-top-buyer-row:last-child { border-bottom: none; }
+                .rd-top-buyer-rank {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 999px;
+                    background: #eff6ff;
+                    color: #1d4ed8;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 0.8rem;
+                    font-weight: 700;
+                }
+                .rd-top-buyer-details { flex: 1; display: flex; flex-direction: column; }
+                .rd-top-buyer-name { font-size: 0.9rem; font-weight: 600; color: var(--accent-primary); }
+                .rd-top-buyer-meta { font-size: 0.78rem; color: var(--text-muted); }
+                .rd-top-buyer-spend { font-weight: 700; color: var(--accent-primary); font-size: 0.9rem; }
+
                 .rd-empty { display: flex; flex-direction: column; align-items: center; padding: 4rem; color: #94a3b8; }
             `}</style>
         </div>

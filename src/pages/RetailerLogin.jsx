@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { Store, ArrowLeft } from 'lucide-react';
+import PasswordInput from '../components/PasswordInput';
 import './AuthPages.css';
 
 const RetailerLogin = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [name, setName] = useState('');
     const [businessName, setBusinessName] = useState('');
     const [phone, setPhone] = useState('');
@@ -17,6 +19,11 @@ const RetailerLogin = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+
+        if (isSignUp && password !== confirmPassword) {
+            setError('Passwords do not match');
+            return;
+        }
 
         const payload = isSignUp
             ? { email, password, name, businessName, phone, role: 'retailer' }
@@ -93,15 +100,26 @@ const RetailerLogin = () => {
                     </div>
                     <div className="auth-input-group">
                         <label className="auth-label">Password</label>
-                        <input
-                            type="password"
-                            className="auth-input retailer-input"
-                            required
+                        <PasswordInput
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="••••••••"
+                            inputClassName="auth-input retailer-input"
+                            required
                         />
                     </div>
+                    {isSignUp && (
+                        <div className="auth-input-group">
+                            <label className="auth-label">Confirm Password</label>
+                            <PasswordInput
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                placeholder="••••••••"
+                                inputClassName="auth-input retailer-input"
+                                required
+                            />
+                        </div>
+                    )}
                     <button type="submit" className="auth-submit-btn retailer-btn">
                         {isSignUp ? 'Create Store Account' : 'Access Portal'}
                     </button>
@@ -111,7 +129,11 @@ const RetailerLogin = () => {
                     {isSignUp ? 'Already registered?' : "Don't have a partner account?"}
                     <button
                         type="button"
-                        onClick={() => setIsSignUp(!isSignUp)}
+                        onClick={() => {
+                            setIsSignUp(!isSignUp);
+                            setConfirmPassword('');
+                            setError('');
+                        }}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem' }}
                         className="auth-link retailer-link"
                     >

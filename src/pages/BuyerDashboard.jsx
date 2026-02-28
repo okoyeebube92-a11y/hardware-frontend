@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Search, ShoppingCart, TrendingDown, History, Plus, Minus, Trash2, Zap, LayoutDashboard, BarChart3, ArrowLeft } from 'lucide-react';
+import { Search, ShoppingCart, TrendingDown, History, Plus, Minus, Trash2, Zap, LayoutDashboard, BarChart3, ArrowLeft, Bell, Send } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function BuyerDashboard() {
@@ -12,6 +12,11 @@ export default function BuyerDashboard() {
     useEffect(() => {
         if (!user) {
             navigate('/buyer/auth');
+        } else {
+            loadNews();
+            // Poll for new news every 30 seconds
+            const interval = setInterval(loadNews, 30000);
+            return () => clearInterval(interval);
         }
     }, [user, navigate]);
 
@@ -21,16 +26,54 @@ export default function BuyerDashboard() {
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const [purchases, setPurchases] = useState([]);
-    const [view, setView] = useState('search'); // 'search', 'cart', or 'analytics'
+    const [purchasesLoading, setPurchasesLoading] = useState(false);
+    const [view, setView] = useState('search'); // 'search', 'cart', 'analytics', or 'news'
+    const [news, setNews] = useState([]);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [newsLoading, setNewsLoading] = useState(false);
 
     const [cart, setCart] = useState([]);
     const [optimizationResult, setOptimizationResult] = useState(null);
     const [optimizing, setOptimizing] = useState(false);
     const [notification, setNotification] = useState(null);
+    const [showInsights, setShowInsights] = useState(false);
 
     const showNotification = (text, type = 'success') => {
         setNotification({ text, type });
         setTimeout(() => setNotification(null), 4000);
+    };
+
+    const loadNews = async () => {
+        setNewsLoading(true);
+        try {
+            const [newsRes, countRes] = await Promise.all([
+                api.get(`/news?buyer_id=${user.id}`),
+                api.get(`/news/unread-count?buyer_id=${user.id}`)
+            ]);
+            setNews(newsRes.data);
+            setUnreadCount(countRes.data.unread_count);
+        } catch (err) {
+            console.error('Failed to load news:', err);
+        }
+        setNewsLoading(false);
+    };
+
+    const markNewsAsRead = async (newsId) => {
+        try {
+            await api.post(`/news/${newsId}/read`, { buyer_id: user.id });
+            loadNews(); // Reload to update read status and count
+        } catch (err) {
+            console.error('Failed to mark news as read:', err);
+        }
+    };
+
+    const markAllNewsAsRead = async () => {
+        try {
+            await api.post('/news/read-all', { buyer_id: user.id });
+            loadNews();
+        } catch (err) {
+            console.error('Failed to mark all news as read:', err);
+        }
     };
 
     const handleSearch = async (e) => {
@@ -140,11 +183,14 @@ export default function BuyerDashboard() {
     };
 
     const loadSavings = async () => {
+        setPurchasesLoading(true);
         try {
             const res = await api.get(`/buyer/savings?buyer_id=${user.id}`);
             setPurchases(res.data);
         } catch (err) {
             console.error('Failed to load savings', err);
+        } finally {
+            setPurchasesLoading(false);
         }
     };
 
@@ -160,13 +206,37 @@ export default function BuyerDashboard() {
         return purchases.map((p, index) => {
             cumulative += parseFloat(p.savings || 0);
             return {
-                name: `Pt ${index + 1}`,
+                name: `P${index + 1}`,
                 date: new Date(p.created_at).toLocaleDateString(),
                 savings: parseFloat(p.savings || 0),
                 cumulativeSavings: cumulative
             };
         });
     }, [purchases]);
+
+    const bestSavings = useMemo(() => {
+        if (!results || results.length === 0) return 0;
+        return results.reduce(
+            (max, item) => (item.potential_savings > max ? item.potential_savings : max),
+            0
+        );
+    }, [results]);
+
+    const priceTrendData = useMemo(
+        () => [
+            { label: 'Mon', value: 100 },
+            { label: 'Tue', value: 96 },
+            { label: 'Wed', value: 102 },
+            { label: 'Thu', value: 94 },
+            { label: 'Fri', value: 90 },
+        ],
+        []
+    );
+
+    const handleAddAndGoToCart = (product) => {
+        addToCart(product);
+        setView('cart');
+    };
 
     return (
         <div className="dashboard-wrapper">
@@ -191,6 +261,13 @@ export default function BuyerDashboard() {
                     <button onClick={() => setView('analytics')} className={view === 'analytics' ? 'active' : ''}>
                         <BarChart3 size={20} /> Savings Analytics
                     </button>
+                    <button onClick={() => { loadNews(); setView('news'); }} className={view === 'news' ? 'active' : ''}>
+                        <div className="news-icon-wrapper">
+                            <Bell size={20} />
+                            {unreadCount > 0 && <span className="cart-badge">{unreadCount}</span>}
+                        </div>
+                        News
+                    </button>
                 </nav>
                 <div className="sidebar-bottom-section">
                     <button onClick={() => navigate('/')} className="btn-back-home">
@@ -210,14 +287,37 @@ export default function BuyerDashboard() {
             <main className="dashboard-main-content">
                 <header className="content-header">
                     <div className="header-text">
-                        <h1>{view === 'search' ? 'Market Overview' : view === 'cart' ? 'Optimization Engine' : 'Performance Analytics'}</h1>
-                        <p className="text-muted">Welcome back. Your procurement engine is running at peak efficiency.</p>
+                        <h1>{view === 'search' ? 'Market Overview' : view === 'cart' ? 'Optimization Engine' : view === 'news' ? 'News from Retailers' : 'Performance Analytics'}</h1>
+                        <p className="text-muted">Welcome back, Buyer. Your procurement engine is running at peak efficiency.</p>
                     </div>
-                    <div className="header-stats">
-                        <div className="header-stat-card">
-                            <span className="stat-label">Total Lifecycle Savings</span>
-                            <span className="stat-value text-success">${totalSavings.toLocaleString()}</span>
+                    <div className="header-right">
+                        <div className="header-stats">
+                            <div className="header-stat-card">
+                                <span className="stat-label">Total Lifecycle Savings</span>
+                                <span className="stat-value text-success">${totalSavings.toLocaleString()}</span>
+                            </div>
                         </div>
+                        <button
+                            type="button"
+                            className="btn-secondary insights-btn news-btn"
+                            onClick={() => { loadNews(); setView('news'); }}
+                            title="View news from retailers"
+                        >
+                            <Bell size={16} />
+                            News
+                            {unreadCount > 0 && (
+                                <span className="news-badge">{unreadCount}</span>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            className="btn-secondary insights-btn"
+                            onClick={() => setShowInsights(true)}
+                            title="View price trends and market news. See how hardware prices are moving and get alerts on deals."
+                        >
+                            <TrendingDown size={16} />
+                            Market Signals
+                        </button>
                     </div>
                 </header>
 
@@ -243,24 +343,45 @@ export default function BuyerDashboard() {
                                 ) : (
                                     results.map((item) => (
                                         <div key={item.product_id} className="deal-card">
-                                            <div className="deal-header">
-                                                <h3>{item.product_name}</h3>
-                                                <span className="retailer-tag">{item.retailer_name}</span>
-                                            </div>
-                                            <p className="deal-desc">{item.product_description}</p>
-                                            <div className="deal-footer">
-                                                <div className="price-info">
-                                                    <span className="price-main">${parseFloat(item.cheapest_price).toLocaleString()}</span>
-                                                    {item.potential_savings > 0 && (
-                                                        <span className="price-savings">Save ${item.potential_savings.toFixed(0)}</span>
+                                            <div className="deal-card-body">
+                                                <div className="deal-header">
+                                                    <div>
+                                                        <h3>{item.product_name}</h3>
+                                                        <div className="retailer-tag">
+                                                            <span>{item.retailer_name}</span>
+                                                            {item.retailer_phone && (
+                                                                <span className="retailer-phone">
+                                                                    {item.retailer_phone}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    {item.is_best_deal && (
+                                                        <span className="best-deal-pill">Best Deal</span>
                                                     )}
                                                 </div>
-                                                <div className="action-buttons">
-                                                    <button onClick={() => addToCart(item)} className="btn-icon-secondary" title="Add to Optimizer">
-                                                        <Plus size={18} />
-                                                    </button>
-                                                    <button onClick={() => handleSinglePurchase(item)} className="btn-primary-sm">Buy Now</button>
+                                                <p className="deal-desc">{item.product_description}</p>
+                                                <div className="deal-price-info">
+                                                    <span className="price-main">
+                                                        ${parseFloat(item.cheapest_price).toLocaleString()}
+                                                    </span>
+                                                    {item.potential_savings > 0 && (
+                                                        <span className="price-savings">
+                                                            Save ${item.potential_savings.toFixed(0)}
+                                                        </span>
+                                                    )}
                                                 </div>
+                                            </div>
+                                            <div className="deal-actions">
+                                                <button
+                                                    onClick={() => handleAddAndGoToCart(item)}
+                                                    className="btn-secondary btn-add-cart"
+                                                    title="Add to Optimizer Cart"
+                                                >
+                                                    <Plus size={16} />
+                                                    Add to Cart
+                                                </button>
+                                                <button onClick={() => handleSinglePurchase(item)} className="btn-primary-sm">Buy Now</button>
                                             </div>
                                         </div>
                                     ))
@@ -329,8 +450,13 @@ export default function BuyerDashboard() {
                                             <h4>Retailer Selection Breakdown</h4>
                                             {optimizationResult.breakdown.map((b, i) => (
                                                 <div key={i} className="breakdown-row">
-                                                    <span>{b.product} x{b.quantity}</span>
-                                                    <span className="text-muted">via {b.supplier}</span>
+                                                    <div className="breakdown-main">
+                                                        <span>{b.product} x{b.quantity}</span>
+                                                        <span className="text-muted">via {b.supplier}</span>
+                                                        {b.supplier_phone && (
+                                                            <span className="breakdown-phone">{b.supplier_phone}</span>
+                                                        )}
+                                                    </div>
                                                     <span className="fw-bold">${b.subtotal.toLocaleString()}</span>
                                                 </div>
                                             ))}
@@ -366,25 +492,82 @@ export default function BuyerDashboard() {
                                 <div className="history-card card">
                                     <h3>Recent Procurement Activity</h3>
                                     <div className="history-list">
-                                        {purchases.length === 0 ? (
+                                        {purchasesLoading ? (
+                                            <p className="text-muted">Loading purchase history...</p>
+                                        ) : purchases.length === 0 ? (
                                             <p className="text-muted">No transactions recorded yet.</p>
                                         ) : (
-                                            purchases.slice().reverse().map((p, i) => (
-                                                <div key={i} className="history-row">
-                                                    <div className="hist-main">
-                                                        <span className="hist-product">{p.product_name}</span>
-                                                        <span className="hist-retailer">from {p.retailer_name}</span>
+                                            purchases
+                                                .slice()
+                                                .reverse()
+                                                .map((p, i) => (
+                                                    <div key={i} className="history-row">
+                                                        <div className="hist-main">
+                                                            <span className="hist-product">{p.product_name}</span>
+                                                            <span className="hist-retailer">
+                                                                from {p.retailer_name}
+                                                            </span>
+                                                            {p.retailer_phone && (
+                                                                <span className="hist-phone">
+                                                                    {p.retailer_phone}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="hist-meta">
+                                                            <span className="hist-date">
+                                                                {new Date(p.created_at).toLocaleDateString()}
+                                                            </span>
+                                                            <span className="hist-price">
+                                                                ${parseFloat(p.price_paid).toLocaleString()}
+                                                            </span>
+                                                        </div>
                                                     </div>
-                                                    <div className="hist-meta">
-                                                        <span className="hist-date">{new Date(p.created_at).toLocaleDateString()}</span>
-                                                        <span className="hist-price">${parseFloat(p.price_paid).toLocaleString()}</span>
-                                                    </div>
-                                                </div>
-                                            ))
+                                                ))
                                         )}
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    )}
+
+                    {view === 'news' && (
+                        <div className="news-container">
+                            <div className="news-header-row">
+                                <h2>News from Retailers</h2>
+                                {unreadCount > 0 && (
+                                    <button onClick={markAllNewsAsRead} className="btn-secondary">
+                                        Mark all as read
+                                    </button>
+                                )}
+                            </div>
+                            {newsLoading ? (
+                                <div className="loader">Loading news...</div>
+                            ) : news.length === 0 ? (
+                                <div className="empty-state">
+                                    <Bell size={48} />
+                                    <p>No news from retailers yet.</p>
+                                    <span>Retailers will send you updates and announcements here.</span>
+                                </div>
+                            ) : (
+                                <div className="news-list">
+                                    {news.map((item) => (
+                                        <div key={item.id} className={`news-card card ${!item.is_read ? 'unread' : ''}`} onClick={() => markNewsAsRead(item.id)}>
+                                            <div className="news-card-header">
+                                                <div className="news-retailer">
+                                                    <Send size={14} />
+                                                    {item.retailer_name}
+                                                </div>
+                                                <div className="news-date">
+                                                    {new Date(item.created_at).toLocaleDateString()}
+                                                </div>
+                                            </div>
+                                            <h3 className="news-title">{item.title}</h3>
+                                            <p className="news-content">{item.content}</p>
+                                            {!item.is_read && <div className="unread-indicator"></div>}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -396,6 +579,46 @@ export default function BuyerDashboard() {
                     <div className="toast-content">
                         <Zap size={18} />
                         <span>{notification.text}</span>
+                    </div>
+                </div>
+            )}
+
+            {/* Market Signals popup - price trends & news */}
+            {showInsights && (
+                <div className="insights-backdrop" onClick={() => setShowInsights(false)}>
+                    <div className="insights-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="insights-header">
+                            <div>
+                                <h2>Price Trends & Market Signals</h2>
+                                <p>View hardware pricing shifts and curated market news.</p>
+                            </div>
+                            <button type="button" className="insights-close" onClick={() => setShowInsights(false)}>×</button>
+                        </div>
+                        <div className="insights-body">
+                            <div className="insights-chart card">
+                                <h3>Index of Key Components</h3>
+                                <div className="chart-wrapper">
+                                    <ResponsiveContainer width="100%" height={220}>
+                                        <LineChart data={priceTrendData}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(15,23,42,0.08)" />
+                                            <XAxis dataKey="label" stroke="#64748b" />
+                                            <YAxis stroke="#64748b" />
+                                            <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px' }} itemStyle={{ color: '#38bdf8' }} />
+                                            <Line type="monotone" dataKey="value" stroke="#38bdf8" strokeWidth={3} dot={{ r: 4 }} />
+                                        </LineChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                            <div className="insights-news card">
+                                <h3>Signals to Watch</h3>
+                                <ul>
+                                    <li>GPU prices trending down ~10% week over week across EU suppliers.</li>
+                                    <li>Memory modules show mild volatility; consider locking in Q2 contracts.</li>
+                                    <li>Network hardware demand spike expected ahead of data center refresh cycles.</li>
+                                    <li>Two of your frequent suppliers introduced new promotional tiers.</li>
+                                </ul>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
@@ -610,16 +833,47 @@ export default function BuyerDashboard() {
 
                 .deal-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
                 .deal-header h3 { font-size: 1.15rem; font-weight: 700; color: var(--accent-primary); }
-                .retailer-tag { background: #f8fafc; border: 1px solid var(--border-color); padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; color: var(--text-muted); font-weight: 500; }
+                .retailer-tag {
+                    background: #f8fafc;
+                    border: 1px solid var(--border-color);
+                    padding: 4px 10px;
+                    border-radius: 8px;
+                    font-size: 0.75rem;
+                    color: var(--text-muted);
+                    font-weight: 500;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.25rem;
+                }
+                .retailer-phone {
+                    font-size: 0.72rem;
+                    color: #94a3b8;
+                }
 
-                .deal-desc { font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.5rem; }
+                .best-deal-pill {
+                    background: #ecfeff;
+                    color: #0891b2;
+                    border-radius: 999px;
+                    padding: 4px 10px;
+                    font-size: 0.7rem;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                }
 
-                .deal-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; pt: 1rem; margin-top: auto; }
-                .price-info { display: flex; flex-direction: column; }
-                .price-main { font-size: 1.5rem; font-weight: 800; color: var(--accent-primary); }
-                .price-savings { font-size: 0.85rem; color: var(--success-color); font-weight: 600; }
+                .deal-desc { font-size: 0.95rem; color: var(--text-muted); line-height: 1.55; margin-bottom: 1.25rem; flex: 1; }
+                .deal-price-info { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 1.25rem; }
+                .price-main { font-size: 1.6rem; font-weight: 800; color: var(--accent-primary); }
+                .price-savings { font-size: 0.9rem; color: var(--success-color); font-weight: 600; }
 
-                .action-buttons { display: flex; gap: 0.75rem; }
+                .deal-actions {
+                    display: flex;
+                    gap: 0.75rem;
+                    padding-top: 1.25rem;
+                    border-top: 1px solid #f1f5f9;
+                    margin-top: auto;
+                }
+                .deal-actions .btn-add-cart { flex: 1; }
 
                 .optimizer-container {
                     display: grid;
@@ -646,6 +900,8 @@ export default function BuyerDashboard() {
 
                 .breakdown-row { display: flex; justify-content: space-between; padding: 1rem; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; color: #334155; }
                 .breakdown-row:last-child { border-bottom: none; }
+                .breakdown-main { display: flex; flex-direction: column; gap: 0.1rem; }
+                .breakdown-phone { font-size: 0.82rem; color: #94a3b8; }
 
                 .charts-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2rem; }
                 .history-list { display: flex; flex-direction: column; gap: 1rem; }
@@ -653,6 +909,7 @@ export default function BuyerDashboard() {
                 .history-row:hover { border-color: #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
                 .hist-product { display: block; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.2rem; }
                 .hist-retailer { font-size: 0.8rem; color: var(--text-muted); }
+                .hist-phone { font-size: 0.78rem; color: #94a3b8; }
                 .hist-meta { text-align: right; }
                 .hist-date { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.4rem; }
                 .hist-price { font-weight: 800; color: var(--success-color); }
@@ -730,6 +987,21 @@ export default function BuyerDashboard() {
                     from { transform: translateX(100%); opacity: 0; }
                     to { transform: translateX(0); opacity: 1; }
                 }
+
+                .header-right { display: flex; align-items: center; gap: 1rem; }
+                .insights-btn { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+                .insights-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1200; }
+                .insights-modal { background: #0f172a; color: #e5e7eb; width: min(960px, 100% - 3rem); border-radius: 18px; border: 1px solid #1e293b; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.6); padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+                .insights-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+                .insights-header h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.25rem; }
+                .insights-header p { font-size: 0.85rem; color: #9ca3af; }
+                .insights-close { border: none; background: transparent; color: #9ca3af; font-size: 1.4rem; cursor: pointer; }
+                .insights-close:hover { color: #e5e7eb; }
+                .insights-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; }
+                .insights-body .card { background: #020617; border: 1px solid #1e293b; border-radius: 16px; padding: 1.25rem; }
+                .insights-news ul { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.9rem; color: #cbd5f5; }
+                .insights-news li::marker { color: #38bdf8; }
             `}</style>
         </div>
     );

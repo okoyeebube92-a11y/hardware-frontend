@@ -1,0 +1,52 @@
+/* News Button & Badge */
+.news-btn { position: relative; }
+.news-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: #ef4444;
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 10px;
+    min-width: 18px;
+    text-align: center;
+}
+
+/* News View */
+.news-container { padding: 1rem 0; }
+.news-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.news-header-row h2 { font-size: 1.25rem; font-weight: 600; }
+.news-list { display: flex; flex-direction: column; gap: 1rem; }
+.news-card {
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1px solid #e2e8f0;
+}
+.news-card:hover { border-color: #3b82f6; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1); }
+.news-card.unread { background: #f8fafc; border-left: 4px solid #3b82f6; }
+.news-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+.news-retailer { display: flex; align-items: center; gap: 0.5rem; color: #64748b; font-size: 0.85rem; font-weight: 500; }
+.news-date { color: #94a3b8; font-size: 0.8rem; }
+.news-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem; color: #0f172a; }
+.news-content { color: #475569; font-size: 0.95rem; line-height: 1.5; }
+.unread-indicator {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 8px;
+    height: 8px;
+    background: #3b82f6;
+    border-radius: 50%;
+}
+
+/* Retailer News Tab Styles */
+.rd-news-grid { display: grid; gap: 24px; }
+.rd-news-form-card { max-width: 600px; }
+.rd-news-desc { color: #64748b; margin-bottom: 20px; font-size: 14px; line-height: 1.5; }
+.rd-textarea { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 14px; resize: vertical; min-height: 120px; }
+.rd-textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+.rd-send-news-btn { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); width: 100%; }
+.rd-send-news-btn:hover { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }

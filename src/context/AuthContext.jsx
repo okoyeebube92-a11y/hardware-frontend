@@ -20,7 +20,9 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (credentials) => {
         try {
-            const response = await api.post('/auth/login', credentials);
+            const isSignUp = !!(credentials.name || credentials.businessName);
+            const endpoint = isSignUp ? '/auth/signup' : '/auth/login';
+            const response = await api.post(endpoint, credentials);
             setUser(response.data.user);
             localStorage.setItem('user', JSON.stringify(response.data.user));
 

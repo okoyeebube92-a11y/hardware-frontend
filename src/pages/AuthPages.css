@@ -194,6 +194,33 @@
     box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.05);
 }
 
+/* Password input with show/hide toggle */
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.password-input-wrapper .auth-input {
+    padding-right: 2.75rem;
+}
+.password-toggle-btn {
+    position: absolute;
+    right: 0.75rem;
+    background: none;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    transition: color 0.2s;
+}
+.password-toggle-btn:hover {
+    color: var(--accent-primary);
+}
+
 .auth-submit-btn {
     width: 100%;
     padding: 1rem;
